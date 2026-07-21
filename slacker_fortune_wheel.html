@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Slacker Fortune Wheel - Work hard, rest harder!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #311042 100%);
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.07);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .glow-button {
+            box-shadow: 0 0 25px rgba(168, 85, 247, 0.5);
+            transition: all 0.3s ease;
+        }
+        .glow-button:hover {
+            box-shadow: 0 0 35px rgba(168, 85, 247, 0.8);
+            transform: translateY(-2px);
+        }
+        .glow-button:active {
+            transform: translateY(1px);
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.1);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.2);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="h-full text-slate-100 flex flex-col justify-between overflow-x-hidden select-none">
+
+    <!-- Navigation / Header Bar -->
+    <header class="w-full px-6 py-4 flex justify-between items-center border-b border-white/10 glass-card sticky top-0 z-30">
+        <div class="flex items-center space-x-3">
+            <div class="p-2.5 bg-gradient-to-tr from-purple-600 to-pink-500 rounded-xl text-2xl shadow-lg">
+                🎡
+            </div>
+            <div>
+                <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-purple-400 via-pink-400 to-amber-300">
+                    Slacker Fortune Wheel
+                </h1>
+                <p class="text-xs text-slate-400">Work hard, rest harder. Time for a quick break!</p>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-3">
+            <!-- Audio Mute Switch -->
+            <button id="soundToggle" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 transition flex items-center gap-2 text-xs font-medium border border-white/5" title="Toggle Sound">
+                <span id="soundIcon">🔊</span>
+                <span class="hidden sm:inline">Sound ON</span>
+            </button>
+
+            <!-- Panic Button (Boss Panic Key) -->
+            <button onclick="togglePanicMode()" class="px-4 py-2.5 bg-red-600/90 hover:bg-red-500 text-white text-xs sm:text-sm font-semibold rounded-xl flex items-center gap-2 shadow-lg shadow-red-900/40 border border-red-400/30 transition animate-pulse">
+                <span>🚨</span>
+                <span>Boss Alert! <kbd class="hidden md:inline-block px-1.5 py-0.5 bg-black/30 rounded text-[10px]">Esc</kbd></span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="max-w-7xl mx-auto w-full p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 flex-grow items-start">
+
+        <!-- Left Column: Fortune Wheel Canvas Area -->
+        <section class="lg:col-span-7 flex flex-col items-center justify-center glass-card p-6 rounded-3xl relative overflow-hidden">
+            <div class="absolute -top-24 -left-24 w-72 h-72 bg-purple-500/20 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -right-24 w-72 h-72 bg-pink-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <!-- Header Badge -->
+            <div class="text-center mb-4">
+                <span class="px-3 py-1 bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs font-medium rounded-full">
+                    Today's Break Allowance: Unlimited
+                </span>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="relative flex justify-center items-center my-2">
+                <!-- Pointer -->
+                <div class="absolute -top-3 z-20 w-8 h-10 flex flex-col items-center filter drop-shadow-lg">
+                    <div class="w-0 h-0 border-l-[14px] border-l-transparent border-r-[14px] border-r-transparent border-t-[28px] border-t-amber-400"></div>
+                </div>
+
+                <!-- Canvas -->
+                <canvas id="wheelCanvas" width="420" height="420" class="max-w-full h-auto rounded-full drop-shadow-2xl cursor-pointer transition-transform duration-300 hover:scale-[1.01]"></canvas>
+
+                <!-- Center Decorative Button -->
+                <button id="centerSpinBtn" onclick="spinWheel()" class="absolute z-10 w-20 h-20 bg-gradient-to-br from-amber-400 via-pink-500 to-purple-600 rounded-full flex flex-col items-center justify-center font-bold text-white shadow-2xl border-4 border-slate-900 glow-button cursor-pointer hover:scale-105 active:scale-95 transition">
+                    <span class="text-base tracking-wider">SPIN!</span>
+                    <span class="text-[9px] opacity-80">Click Me</span>
+                </button>
+            </div>
+
+            <!-- Spin Trigger Bar -->
+            <div class="mt-6 flex flex-wrap gap-3 justify-center w-full max-w-md">
+                <button onclick="spinWheel()" id="spinBtn" class="w-full sm:w-auto flex-1 py-3.5 px-8 bg-gradient-to-r from-purple-600 via-pink-500 to-amber-500 text-white font-bold rounded-2xl shadow-xl hover:opacity-95 active:scale-98 transition text-center text-sm tracking-wide">
+                    🎲 Spin The Wheel Of Destiny
+                </button>
+            </div>
+        </section>
+
+        <!-- Right Column: Control Panel (Custom Options, Excuses, History) -->
+        <section class="lg:col-span-5 flex flex-col gap-6">
+
+            <!-- Card 1: Emergency Excuse Generator -->
+            <div class="glass-card p-5 rounded-3xl relative">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-base font-bold flex items-center gap-2 text-purple-300">
+                        <span>💡</span> Anti-Catch Excuse Generator
+                    </h2>
+                    <button onclick="generateExcuse()" class="text-xs bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 px-3 py-1.5 rounded-lg border border-purple-500/30 transition">
+                        Shuffle 🔄
+                    </button>
+                </div>
+                <div id="excuseBox" class="p-3.5 bg-slate-900/60 rounded-xl border border-white/5 text-sm text-slate-300 italic min-h-[58px] flex items-center justify-center text-center">
+                    "Click shuffle for a corporate buzzword excuse..."
+                </div>
+            </div>
+
+            <!-- Card 2: Wheel Items Editor -->
+            <div class="glass-card p-5 rounded-3xl flex flex-col h-[340px]">
+                <div class="flex justify-between items-center mb-3">
+                    <h2 class="text-base font-bold flex items-center gap-2 text-pink-300">
+                        <span>⚙️</span> Customize Options (<span id="itemCount">0</span>)
+                    </h2>
+                    <button onclick="resetDefaultItems()" class="text-xs text-slate-400 hover:text-slate-200 transition underline">
+                        Reset Defaults
+                    </button>
+                </div>
+
+                <!-- Add Item Form -->
+                <form id="addItemForm" onsubmit="handleAddItem(event)" class="flex gap-2 mb-3">
+                    <input type="text" id="newItemInput" placeholder="Add custom task (e.g. ☕ Grab Coffee)..." maxlength="24" class="flex-1 bg-slate-900/70 border border-white/10 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-purple-500">
+                    <button type="submit" class="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition shrink-0">
+                        Add
+                    </button>
+                </form>
+
+                <!-- Scrollable Item List -->
+                <div id="itemList" class="flex-1 overflow-y-auto space-y-2 pr-1">
+                    <!-- Items rendered dynamically -->
+                </div>
+            </div>
+
+            <!-- Card 3: Slacking History Log -->
+            <div class="glass-card p-4 rounded-2xl flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <span class="text-2xl">🏆</span>
+                    <div>
+                        <div class="text-xs text-slate-400">Breaks Taken Today</div>
+                        <div class="text-lg font-bold text-amber-300"><span id="spinCount">0</span> times</div>
+                    </div>
+                </div>
+                <div id="lastResult" class="text-xs text-right text-slate-300 max-w-[180px] truncate">
+                    No break logged yet. Give it a spin!
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-center py-4 text-slate-500 text-xs border-t border-white/5 mt-4">
+        Short breaks boost creativity! Enjoy your micro-vacations responsibly. 🚀
+    </footer>
+
+    <!-- Result Modal -->
+    <div id="resultModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+        <div class="glass-card bg-slate-900/90 border border-purple-500/30 max-w-sm w-full p-6 rounded-3xl text-center transform scale-90 transition-transform duration-300" id="resultModalCard">
+            <div class="text-5xl mb-3 animate-bounce" id="resultEmoji">🎉</div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-purple-400 mb-1">Fate Has Spoken · Execute Now</div>
+            <h3 class="text-2xl font-black text-white mb-3" id="resultText">Coffee Break</h3>
+            <p class="text-xs text-slate-300 bg-slate-800/80 p-3 rounded-xl mb-5 border border-white/5" id="resultTip">
+                Get up, stretch your legs, and walk over to the kitchen area!
+            </p>
+            <button onclick="closeModal()" class="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-500 hover:from-purple-500 hover:to-pink-400 text-white font-bold rounded-xl text-sm transition shadow-lg">
+                On It! Taking My Break 🏃
+            </button>
+        </div>
+    </div>
+
+    <!-- 🚨 PANIC MODE OVERLAY (Fake Excel Work Screen) -->
+    <div id="panicOverlay" class="fixed inset-0 z-50 bg-slate-100 text-slate-800 hidden font-sans select-text overflow-auto">
+        <!-- Fake Excel Ribbon Bar -->
+        <div class="bg-[#107c41] text-white px-4 py-2 flex justify-between items-center text-xs font-medium">
+            <div class="flex items-center gap-4">
+                <span class="font-bold text-sm">Excel</span>
+                <span class="opacity-90">Q3_Corporate_Financial_Audit_Report_2026_FINAL_v4.xlsx - Saved</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="text-[11px] bg-emerald-800 px-2 py-0.5 rounded">AutoSave ON</span>
+                <button onclick="togglePanicMode()" class="bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded text-xs">
+                    Exit Disguise Mode (Esc)
+                </button>
+            </div>
+        </div>
+
+        <!-- Fake Formula Bar -->
+        <div class="bg-slate-200 border-b border-slate-300 px-3 py-1 flex items-center text-xs gap-2">
+            <span class="font-bold text-slate-500 w-8">A1</span>
+            <span class="text-slate-400">|</span>
+            <span class="text-slate-500 font-serif font-bold italic">fx</span>
+            <input type="text" readonly value="=SUM(E2:E48)*1.15 - FORECAST(Q3_Growth_Rate)" class="bg-white border border-slate-300 px-2 py-0.5 rounded w-full text-xs font-mono text-slate-700">
+        </div>
+
+        <!-- Fake Excel Sheet Grid -->
+        <div class="p-4 overflow-x-auto">
+            <h2 class="text-lg font-bold text-slate-800 mb-2">2026 Q3 Division KPI Performance & Cost Audit Table</h2>
+            <table class="w-full border-collapse border border-slate-300 text-xs font-mono">
+                <thead>
+                    <tr class="bg-slate-200 text-slate-700">
+                        <th class="border border-slate-300 px-3 py-1.5 text-left">ID</th>
+                        <th class="border border-slate-300 px-3 py-1.5 text-left">Business Unit</th>
+                        <th class="border border-slate-300 px-3 py-1.5 text-right">Budget Exec %</th>
+                        <th class="border border-slate-300 px-3 py-1.5 text-right">Target ROI</th>
+                        <th class="border border-slate-300 px-3 py-1.5 text-right">Actual ROI</th>
+                        <th class="border border-slate-300 px-3 py-1.5 text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                    <tr class="bg-white">
+                        <td class="border border-slate-300 px-3 py-1.5">101</td>
+                        <td class="border border-slate-300 px-3 py-1.5 font-sans font-semibold">Core R&D Operations</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right">98.4%</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right">3.50</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right text-emerald-600 font-bold">4.12</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-center"><span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-[10px]">Exceeded</span></td>
+                    </tr>
+                    <tr class="bg-slate-50">
+                        <td class="border border-slate-300 px-3 py-1.5">102</td>
+                        <td class="border border-slate-300 px-3 py-1.5 font-sans font-semibold">Overseas Growth Team</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right">85.2%</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right">2.80</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right text-emerald-600">2.95</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-center"><span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded text-[10px]">On Track</span></td>
+                    </tr>
+                    <tr class="bg-white">
+                        <td class="border border-slate-300 px-3 py-1.5">103</td>
+                        <td class="border border-slate-300 px-3 py-1.5 font-sans font-semibold">Brand Strategy & PR</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right">102.1%</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right">2.00</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right text-amber-600">1.88</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-center"><span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded text-[10px]">Review</span></td>
+                    </tr>
+                    <tr class="bg-slate-50">
+                        <td class="border border-slate-300 px-3 py-1.5">104</td>
+                        <td class="border border-slate-300 px-3 py-1.5 font-sans font-semibold">Big Data Architecture</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right">91.0%</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right">4.00</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right text-emerald-600 font-bold">4.65</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-center"><span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-[10px]">Exceeded</span></td>
+                    </tr>
+                    <tr class="bg-white">
+                        <td class="border border-slate-300 px-3 py-1.5">105</td>
+                        <td class="border border-slate-300 px-3 py-1.5 font-sans font-semibold">Infra Sec & DevOps</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right">99.8%</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right">5.00</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-right text-emerald-600">5.02</td>
+                        <td class="border border-slate-300 px-3 py-1.5 text-center"><span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-[10px]">Exceeded</span></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="mt-6 p-4 bg-white border border-slate-300 rounded shadow-sm max-w-xl">
+                <h3 class="text-xs font-bold text-slate-700 mb-2">📊 Executive Summary & Predictive Analysis</h3>
+                <p class="text-[11px] text-slate-600 leading-relaxed font-sans">
+                    According to the latest Q3 operational metrics, overall resource allocation efficiency improved by 14.2%. Pipeline deployment latency decreased while cluster server load remained stable. Recommend continuing process optimization in upcoming sprints.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Default Wheel Items (English)
+        const DEFAULT_ITEMS = [
+            { text: "☕ Coffee / Water Break", tip: "Step away from your desk, grab a beverage, and look out the window!", color: "#8b5cf6" },
+            { text: "🚽 Bathroom Escape", tip: "Enjoy 5 peaceful minutes in silence to clear your head.", color: "#ec4899" },
+            { text: "📦 Pretend to Pick Package", tip: "Walk down to the lobby or front desk to get some steps in.", color: "#f59e0b" },
+            { text: "🧘 Desk Stretch & Neck Roll", tip: "Reach for the sky, stretch your neck and shoulders to relieve stress.", color: "#10b981" },
+            { text: "💬 Quick Chat with Teammate", tip: "Vent or catch up briefly with a friendly coworker.", color: "#3b82f6" },
+            { text: "🛒 Window Shop Online", tip: "Browse your wishlist for weekend treats or upcoming vacation gear.", color: "#6366f1" },
+            { text: "👀 5-Min Power Stare", tip: "Close your eyes or stare into blank space to reboot your focus.", color: "#14b8a6" },
+            { text: "💻 Loud Keyboard Typing", tip: "Type aggressively on your keyboard to sound intensely productive!", color: "#f43f5e" }
+        ];
+
+        // Anti-Catch Excuses Database (English)
+        const EXCUSES = [
+            "“I'm mentally running a simulation of this complex architectural workflow.”",
+            "“Waiting for the local build and data pipeline synchronization to finish.”",
+            "“Analyzing benchmark paradigms and UX flows from top industry competitors.”",
+            "“Cooling down my brain after squashing a critical edge-case bug.”",
+            "“Structuring the core ROI and priority matrix for our upcoming sprint.”",
+            "“Refactoring the mental model behind this feature request.”"
+        ];
+
+        // State variables
+        let items = JSON.parse(localStorage.getItem('slacker_items_en')) || [...DEFAULT_ITEMS];
+        let spinCount = parseInt(localStorage.getItem('slacker_spin_count_en') || '0');
+        let soundEnabled = true;
+        let isSpinning = false;
+        let currentAngle = 0; // In radians
+
+        // Web Audio API Context
+        let audioCtx = null;
+
+        // Canvas element setup
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Initialize App
+        window.addEventListener('DOMContentLoaded', () => {
+            renderItemList();
+            drawWheel();
+            updateSpinCountUI();
+            generateExcuse();
+
+            // Keyboard shortcut for Panic Mode (Esc)
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    togglePanicMode();
+                }
+            });
+        });
+
+        // Initialize Audio Synthesizer
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playTickSound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 0.04);
+                
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.04);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.04);
+            } catch (e) {}
+        }
+
+        function playWinSound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.08);
+                    
+                    gain.gain.setValueAtTime(0.2, audioCtx.currentTime + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + idx * 0.08 + 0.3);
+
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(audioCtx.currentTime + idx * 0.08);
+                    osc.stop(audioCtx.currentTime + idx * 0.08 + 0.3);
+                });
+            } catch(e) {}
+        }
+
+        // Toggle Sound Button
+        document.getElementById('soundToggle').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').innerText = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('soundToggle').querySelector('span:last-child').innerText = soundEnabled ? 'Sound ON' : 'Muted';
+        });
+
+        // Draw Wheel Function
+        function drawWheel() {
+            const numItems = items.length;
+            if (numItems === 0) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '16px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('Please add at least one option', canvas.width/2, canvas.height/2);
+                return;
+            }
+
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = canvas.width / 2 - 15;
+            const sliceAngle = (Math.PI * 2) / numItems;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw sectors
+            for (let i = 0; i < numItems; i++) {
+                const angle = currentAngle + i * sliceAngle;
+                
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, angle, angle + sliceAngle);
+                ctx.closePath();
+
+                ctx.fillStyle = items[i].color || DEFAULT_ITEMS[i % DEFAULT_ITEMS.length].color;
+                ctx.fill();
+
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = 'rgba(15, 23, 42, 0.4)';
+                ctx.stroke();
+
+                // Draw Text inside sector
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle + sliceAngle / 2);
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 13px Inter, sans-serif';
+                
+                let text = items[i].text;
+                if (text.length > 18) text = text.substring(0, 16) + '…';
+                
+                ctx.shadowColor = 'rgba(0,0,0,0.5)';
+                ctx.shadowBlur = 4;
+                ctx.fillText(text, radius - 20, 5);
+                ctx.restore();
+            }
+
+            // Outer Ring
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.stroke();
+        }
+
+        // Spin Wheel Function
+        function spinWheel() {
+            if (isSpinning || items.length === 0) return;
+
+            isSpinning = true;
+            document.getElementById('spinBtn').disabled = true;
+            document.getElementById('spinBtn').classList.add('opacity-50', 'cursor-not-allowed');
+
+            initAudio();
+
+            const extraSpins = 5 + Math.random() * 3;
+            const totalRotation = extraSpins * Math.PI * 2 + Math.random() * Math.PI * 2;
+            const duration = 4500;
+            const startAngle = currentAngle;
+            const startTime = performance.now();
+
+            let lastSectorIndex = -1;
+
+            function animateSpin(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+
+                // Cubic Ease-Out
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                currentAngle = startAngle + totalRotation * easeOut;
+
+                const sliceAngle = (Math.PI * 2) / items.length;
+                const normalizedAngle = (2 * Math.PI - (currentAngle % (2 * Math.PI)) + (1.5 * Math.PI)) % (2 * Math.PI);
+                const currentSectorIndex = Math.floor(normalizedAngle / sliceAngle) % items.length;
+
+                if (currentSectorIndex !== lastSectorIndex) {
+                    playTickSound();
+                    lastSectorIndex = currentSectorIndex;
+                }
+
+                drawWheel();
+
+                if (progress < 1) {
+                    requestAnimationFrame(animateSpin);
+                } else {
+                    isSpinning = false;
+                    document.getElementById('spinBtn').disabled = false;
+                    document.getElementById('spinBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+
+                    const winnerIndex = currentSectorIndex;
+                    onSpinComplete(items[winnerIndex]);
+                }
+            }
+
+            requestAnimationFrame(animateSpin);
+        }
+
+        function onSpinComplete(winner) {
+            spinCount++;
+            localStorage.setItem('slacker_spin_count_en', spinCount.toString());
+            updateSpinCountUI();
+
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 60,
+                    spread: 70,
+                    origin: { y: 0.6 }
+                });
+            }
+
+            playWinSound();
+
+            document.getElementById('resultText').innerText = winner.text;
+            document.getElementById('resultTip').innerText = winner.tip || "Enjoy your break and return refreshed!";
+            document.getElementById('lastResult').innerText = `Last: ${winner.text}`;
+
+            const modal = document.getElementById('resultModal');
+            const card = document.getElementById('resultModalCard');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            card.classList.remove('scale-90');
+            card.classList.add('scale-100');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('resultModal');
+            const card = document.getElementById('resultModalCard');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            card.classList.remove('scale-100');
+            card.classList.add('scale-90');
+        }
+
+        // Item List Editor
+        function renderItemList() {
+            const listContainer = document.getElementById('itemList');
+            document.getElementById('itemCount').innerText = items.length;
+            listContainer.innerHTML = '';
+
+            items.forEach((item, idx) => {
+                const itemEl = document.createElement('div');
+                itemEl.className = 'flex items-center justify-between p-2.5 bg-slate-900/50 rounded-xl border border-white/5 text-xs text-slate-200 group hover:border-purple-500/40 transition';
+                itemEl.innerHTML = `
+                    <div class="flex items-center gap-2.5 truncate">
+                        <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${item.color || '#a855f7'}"></span>
+                        <span class="truncate font-medium">${escapeHtml(item.text)}</span>
+                    </div>
+                    <button onclick="removeItem(${idx})" class="text-slate-500 hover:text-red-400 p-1 opacity-80 group-hover:opacity-100 transition" title="Delete">
+                        ✕
+                    </button>
+                `;
+                listContainer.appendChild(itemEl);
+            });
+        }
+
+        function handleAddItem(e) {
+            e.preventDefault();
+            const input = document.getElementById('newItemInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const palette = ['#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#3b82f6', '#6366f1', '#14b8a6', '#f43f5e'];
+            const randomColor = palette[Math.floor(Math.random() * palette.length)];
+
+            items.push({
+                text: text,
+                tip: "Take a well-deserved moment for yourself!",
+                color: randomColor
+            });
+
+            saveAndRefresh();
+            input.value = '';
+        }
+
+        function removeItem(idx) {
+            if (items.length <= 2) {
+                alert('Please keep at least 2 items on the wheel!');
+                return;
+            }
+            items.splice(idx, 1);
+            saveAndRefresh();
+        }
+
+        function resetDefaultItems() {
+            if (confirm('Reset wheel items back to original defaults?')) {
+                items = [...DEFAULT_ITEMS];
+                saveAndRefresh();
+            }
+        }
+
+        function saveAndRefresh() {
+            localStorage.setItem('slacker_items_en', JSON.stringify(items));
+            renderItemList();
+            drawWheel();
+        }
+
+        function updateSpinCountUI() {
+            document.getElementById('spinCount').innerText = spinCount;
+        }
+
+        // Excuse Generator
+        function generateExcuse() {
+            const excuseBox = document.getElementById('excuseBox');
+            const randomExcuse = EXCUSES[Math.floor(Math.random() * EXCUSES.length)];
+            excuseBox.innerText = randomExcuse;
+        }
+
+        // Boss Panic Mode
+        function togglePanicMode() {
+            const overlay = document.getElementById('panicOverlay');
+            overlay.classList.toggle('hidden');
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
